@@ -1,11 +1,11 @@
 name: Manter o banco ativo (Supabase)
+# O plano gratuito do Supabase pausa o projeto apos cerca de 1 semana sem atividade.
+# Este agendamento faz uma consulta minima todo dia para manter o projeto ativo.
 
-# O plano gratuito do Supabase pausa o projeto depois de cerca de 1 semana sem atividade.
-# Este agendamento faz uma consulta mínima todo dia, para o projeto nunca ficar parado.
 on:
   schedule:
-    - cron: "23 8 * * *"        # todo dia às 05:23 no horário de Brasília (08:23 UTC)
-  workflow_dispatch:            # botão "Run workflow" na aba Actions, para testar na hora
+    - cron: "23 8 * * *" # 05:23 BRT (UTC-3) = 08:23 UTC
+  workflow_dispatch:
 
 jobs:
   ping:
@@ -13,10 +13,15 @@ jobs:
     timeout-minutes: 5
     env:
       POSTGRES_URL: ${{ secrets.POSTGRES_URL }}
-      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}              # opcional (veja o passo "ping na API")
-      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}    # opcional
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
     steps:
-      - name: Consulta mínima no banco
+      - name: Instalar cliente PostgreSQL
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client
+
+      - name: Consulta minima no banco
         env:
           PGCONNECT_TIMEOUT: "20"
         run: |
@@ -27,10 +32,10 @@ jobs:
             echo "Tentativa $tentativa falhou. Aguardando para tentar de novo..."
             sleep 20
           done
-          echo "Não foi possível falar com o banco depois de 3 tentativas."
+          echo "Nao foi possivel falar com o banco apos 3 tentativas."
           exit 1
 
-      - name: Ping na API (só se os dois Secrets opcionais existirem)
+      - name: Ping na API (opcional)
         if: env.SUPABASE_URL != '' && env.SUPABASE_ANON_KEY != ''
         run: |
           curl -fsS --max-time 30 -o /dev/null -w "API respondeu com HTTP %{http_code}\n" \
